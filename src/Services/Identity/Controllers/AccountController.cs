@@ -1,4 +1,3 @@
-// Controllers/AccountController.cs
 using Identity.Models.Entities;
 using Identity.Models.Requests;
 using Identity.Services;

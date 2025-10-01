@@ -13,31 +13,61 @@ namespace Identity.Controllers
     public class AdminController : ControllerBase
     {
         private readonly UserManager<ApplicationUser> _userManager;
+        private readonly ILogger<AdminController> _logger;  
 
-        public AdminController(UserManager<ApplicationUser> userManager)
+        public AdminController(UserManager<ApplicationUser> userManager,
+            ILogger<AdminController> logger)
         {
             _userManager = userManager;
+            _logger = logger;
         }
 
         [HttpGet("users")]
         public async Task<IActionResult> GetUsers([FromQuery] int page = 1, [FromQuery] int pageSize = 20)
         {
-            var users = await _userManager.Users
-                .Skip((page - 1) * pageSize)
-                .Take(pageSize)
-                .Select(u => new
-                {
-                    u.Id,
-                    u.Email,
-                    u.FirstName,
-                    u.LastName,
-                    u.IsActive,
-                    u.IsVerified,
-                    u.CreatedAt
-                })
-                .ToListAsync();
+            if (page < 1) page = 1;
+            if (pageSize < 1 || pageSize > 100) pageSize = 20;
 
-            return Ok(users);
+            try
+            {
+                var totalCount = await _userManager.Users.CountAsync();
+                var users = await _userManager.Users
+                    .OrderBy(u => u.CreatedAt)
+                    .Skip((page - 1) * pageSize)
+                    .Take(pageSize)
+                    .Select(u => new
+                    {
+                        u.Id,
+                        u.Email,
+                        u.FirstName,
+                        u.LastName,
+                        u.IsActive,
+                        u.IsVerified,
+                        u.CreatedAt
+                    })
+                    .ToListAsync();
+
+                var response = new
+                {
+                    Users = users,
+                    Pagination = new
+                    {
+                        Page = page,
+                        PageSize = pageSize,
+                        TotalCount = totalCount,
+                        TotalPages = (int)Math.Ceiling(totalCount / (double)pageSize),
+                        HasNext = page * pageSize < totalCount,
+                        HasPrevious = page > 1
+                    }
+                };
+
+                return Ok(response);
+            }
+            catch (Exception ex)
+            {
+                _logger.LogError(ex, "Error retrieving users list for page {Page} with size {PageSize}", page, pageSize);
+                return StatusCode(500, new { Message = "An error occurred while retrieving users" });
+            }
         }
 
         [HttpPost("users/{userId}/verify")]

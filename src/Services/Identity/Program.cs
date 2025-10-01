@@ -1,21 +1,27 @@
-using System.Threading.RateLimiting;
 using Duende.IdentityServer;
 using Identity.Configuration;
 using Identity.Data;
+using Identity.Middleware;
 using Identity.Models.Entities;
 using Identity.Services;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
-using Microsoft.EntityFrameworkCore.Query;
+using Serilog;
 using StackExchange.Redis;
+using System.Threading.RateLimiting;
 
 var builder = WebApplication.CreateBuilder(args);
 var configuration = builder.Configuration;
 
+// Настройка Serilog
+builder.Host.UseSerilog();
+
+// Database
 builder.Services.AddDbContext<ApplicationDbContext>(options =>
     options.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"),
         sql => sql.MigrationsAssembly("Identity")));
 
+// Identity
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 {
     options.Password.RequiredLength = 8;
@@ -27,42 +33,81 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 
     options.Lockout.DefaultLockoutTimeSpan = TimeSpan.FromMinutes(15);
     options.Lockout.MaxFailedAccessAttempts = 5;
-    
+
     options.User.RequireUniqueEmail = true;
     options.SignIn.RequireConfirmedEmail = false;
 })
 .AddEntityFrameworkStores<ApplicationDbContext>()
 .AddDefaultTokenProviders();
 
+// IdentityServer
 builder.Services.AddIdentityServer(options =>
 {
     options.Events.RaiseErrorEvents = true;
     options.Events.RaiseInformationEvents = true;
     options.Events.RaiseFailureEvents = true;
     options.Events.RaiseSuccessEvents = true;
-    
+
     options.EmitStaticAudienceClaim = true;
     options.IssuerUri = builder.Configuration["IdentityServer:IssuerUri"];
 })
-.AddDeveloperSigningCredential()
+.AddDeveloperSigningCredential() // ЗАМЕНИТЬ В PRODUCTION!
 .AddConfigurationStore(options =>
 {
-    options.ConfigureDbContext = b => 
+    options.ConfigureDbContext = b =>
         b.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"),
             sql => sql.MigrationsAssembly("Identity"));
 })
 .AddOperationalStore(options =>
 {
-    options.ConfigureDbContext = b => 
+    options.ConfigureDbContext = b =>
         b.UseNpgsql(builder.Configuration.GetConnectionString("DefaultConnection"),
             sql => sql.MigrationsAssembly("Identity"));
-    
+
     options.EnableTokenCleanup = true;
     options.TokenCleanupInterval = 3600;
 })
 .AddAspNetIdentity<ApplicationUser>()
 .AddProfileService<ProfileService>();
 
+// Swagger/OpenAPI
+builder.Services.AddEndpointsApiExplorer();
+builder.Services.AddSwaggerGen(options =>
+{
+    options.SwaggerDoc("v1", new Microsoft.OpenApi.Models.OpenApiInfo
+    {
+        Title = "Identity Service API",
+        Version = "v1",
+        Description = "Microservice for user authentication and authorization"
+    });
+
+    // Добавляем поддержку JWT в Swagger
+    options.AddSecurityDefinition("Bearer", new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+    {
+        Description = "JWT Authorization header using the Bearer scheme. Example: \"Authorization: Bearer {token}\"",
+        Name = "Authorization",
+        In = Microsoft.OpenApi.Models.ParameterLocation.Header,
+        Type = Microsoft.OpenApi.Models.SecuritySchemeType.ApiKey,
+        Scheme = "Bearer"
+    });
+
+    options.AddSecurityRequirement(new Microsoft.OpenApi.Models.OpenApiSecurityRequirement
+    {
+        {
+            new Microsoft.OpenApi.Models.OpenApiSecurityScheme
+            {
+                Reference = new Microsoft.OpenApi.Models.OpenApiReference
+                {
+                    Type = Microsoft.OpenApi.Models.ReferenceType.SecurityScheme,
+                    Id = "Bearer"
+                }
+            },
+            Array.Empty<string>()
+        }
+    });
+});
+
+// Authentication & Authorization
 builder.Services.AddAuthentication()
 .AddLocalApi("Bearer", options =>
 {
@@ -78,6 +123,7 @@ builder.Services.AddAuthorization(options =>
     });
 });
 
+// Rate Limiting
 builder.Services.AddRateLimiter(options =>
 {
     options.AddPolicy("LoginPolicy", context =>
@@ -91,6 +137,7 @@ builder.Services.AddRateLimiter(options =>
             }));
 });
 
+// CORS
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AllowedOrigins", policy =>
@@ -105,9 +152,22 @@ builder.Services.AddCors(options =>
     });
 });
 
+// Health Checks
+builder.Services.AddHealthChecks()
+    .AddDbContextCheck<ApplicationDbContext>("database", tags: new[] { "ready", "live" })
+    .AddRedis(builder.Configuration.GetConnectionString("Redis"), "redis", tags: new[] { "ready", "live" })
+    .AddOpenIdConnectServer(new Uri(builder.Configuration["IdentityServer:IssuerUri"] + "/.well-known/openid-configuration"),
+        "identityserver", tags: new[] { "ready", "live" });
+
+// Exception Handling
+builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
+builder.Services.AddProblemDetails();
+
+// Services
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<ProfileService>();
 
+// Redis
 builder.Services.AddSingleton<IConnectionMultiplexer>(sp =>
     ConnectionMultiplexer.Connect(builder.Configuration.GetConnectionString("Redis")));
 
@@ -116,32 +176,97 @@ builder.Services.AddRazorPages();
 
 var app = builder.Build();
 
+// Middleware pipeline
+app.UseSerilogRequestLogging();
+app.UseExceptionHandler();
+
 app.UseCors("AllowedOrigins");
 
+// Apply migrations and seed data
 using (var scope = app.Services.CreateScope())
 {
-    var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-    await context.Database.MigrateAsync();
+    try
+    {
+        var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await context.Database.MigrateAsync();
 
-    await SeedData.EnsureSeedData(scope.ServiceProvider);
+        await SeedData.EnsureSeedData(scope.ServiceProvider);
+        Log.Information("Database migrations and seeding completed successfully");
+    }
+    catch (Exception ex)
+    {
+        Log.Fatal(ex, "Application startup failed: migrations or seeding error");
+
+        // В production можно продолжить работу без seed данных
+        if (app.Environment.IsProduction())
+        {
+            Log.Warning("Continuing without seed data in production");
+        }
+        else
+        {
+            throw;
+        }
+    }
 }
 
+// Swagger только для Development
 if (app.Environment.IsDevelopment())
 {
     app.UseSwagger();
-    app.UseSwaggerUI();    
+    app.UseSwaggerUI(options =>
+    {
+        options.SwaggerEndpoint("/swagger/v1/swagger.json", "Identity Service API v1");
+        options.RoutePrefix = "swagger"; // Теперь Swagger будет доступен по /swagger
+        options.DocumentTitle = "Identity Service API Documentation";
+    });
 }
 
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+app.UseRateLimiter();
 app.UseIdentityServer();
 app.UseAuthorization();
+
+// Health check endpoints
+app.MapHealthChecks("/health");
+app.MapHealthChecks("/health/ready", new() { Predicate = check => check.Tags.Contains("ready") });
+app.MapHealthChecks("/health/live", new() { Predicate = check => check.Tags.Contains("live") });
 
 app.MapControllers();
 app.MapRazorPages();
 
-app.MapControllers();
+/*app.MapGet("/", async (HttpContext context) =>
+{
+    if (context.RequestServices.GetService<IWebHostEnvironment>()?.IsDevelopment() == true)
+    {
+        context.Response.Redirect("/swagger");
+    }
+    else
+    {
+        context.Response.Redirect("/health");
+    }
 
-app.Run();
+    await Task.CompletedTask;
+});*/
+
+app.MapGet("/", async (HttpContext context) =>
+{
+    context.Response.Redirect("/test-ui.html");
+    await Task.CompletedTask;
+});
+
+try
+{
+    Log.Information("Starting Identity Service");
+    app.Run();
+}
+catch (Exception ex)
+{
+    Log.Fatal(ex, "Application terminated unexpectedly");
+}
+finally
+{
+    Log.CloseAndFlush();
+}

@@ -1,4 +1,3 @@
-// Configuration/SeedData.cs
 using Duende.IdentityServer.EntityFramework.DbContexts;
 using Duende.IdentityServer.EntityFramework.Mappers;
 using Identity.Configuration;
@@ -6,6 +5,8 @@ using Identity.Data;
 using Identity.Models.Entities;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
 
 namespace Identity.Configuration
 {
@@ -14,18 +15,21 @@ namespace Identity.Configuration
         public static async Task EnsureSeedData(IServiceProvider serviceProvider)
         {
             using var scope = serviceProvider.CreateScope();
-            
+
+            var configuration = scope.ServiceProvider.GetRequiredService<IConfiguration>();
             var configContext = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
-            await SeedIdentityServerConfiguration(configContext);
-            
+            await SeedIdentityServerConfiguration(configContext, configuration);
+
             await SeedUsersAndRoles(scope.ServiceProvider);
         }
 
-        private static async Task SeedIdentityServerConfiguration(ConfigurationDbContext context)
+        private static async Task SeedIdentityServerConfiguration(
+            ConfigurationDbContext context,
+            IConfiguration configuration)
         {
             if (!await context.Clients.AnyAsync())
             {
-                foreach (var client in IdentityConfig.GetClients())
+                foreach (var client in IdentityConfig.GetClients(configuration))
                 {
                     await context.Clients.AddAsync(client.ToEntity());
                 }
@@ -85,13 +89,19 @@ namespace Identity.Configuration
                     FirstName = "Admin",
                     LastName = "User",
                     IsActive = true,
-                    IsVerified = true
+                    IsVerified = true,
+                    CreatedAt = DateTime.UtcNow
                 };
 
                 var result = await userManager.CreateAsync(adminUser, "Admin123!");
                 if (result.Succeeded)
                 {
                     await userManager.AddToRoleAsync(adminUser, "Admin");
+                }
+                else
+                {
+                    var errors = string.Join(", ", result.Errors.Select(e => e.Description));
+                    throw new InvalidOperationException($"Failed to create admin user: {errors}");
                 }
             }
         }

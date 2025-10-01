@@ -1,0 +1,509 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Identity Service Test UI</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+        
+        .container {
+            max-width: 800px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 12px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+            overflow: hidden;
+        }
+        
+        .header {
+            background: #2c3e50;
+            color: white;
+            padding: 20px;
+            text-align: center;
+        }
+        
+        .tabs {
+            display: flex;
+            background: #34495e;
+        }
+        
+        .tab {
+            flex: 1;
+            padding: 15px;
+            text-align: center;
+            color: white;
+            cursor: pointer;
+            border: none;
+            background: none;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+        
+        .tab:hover {
+            background: #4a6278;
+        }
+        
+        .tab.active {
+            background: #1abc9c;
+        }
+        
+        .content {
+            padding: 30px;
+        }
+        
+        .form-group {
+            margin-bottom: 20px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 8px;
+            font-weight: 600;
+            color: #2c3e50;
+        }
+        
+        input, select, textarea {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #ecf0f1;
+            border-radius: 6px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+        
+        input:focus, select:focus, textarea:focus {
+            outline: none;
+            border-color: #3498db;
+        }
+        
+        button {
+            background: #3498db;
+            color: white;
+            border: none;
+            padding: 12px 24px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 16px;
+            transition: background 0.3s;
+        }
+        
+        button:hover {
+            background: #2980b9;
+        }
+        
+        button.success {
+            background: #27ae60;
+        }
+        
+        button.success:hover {
+            background: #219a52;
+        }
+        
+        button.danger {
+            background: #e74c3c;
+        }
+        
+        button.danger:hover {
+            background: #c0392b;
+        }
+        
+        .result {
+            margin-top: 20px;
+            padding: 15px;
+            border-radius: 6px;
+            background: #f8f9fa;
+            border-left: 4px solid #3498db;
+            white-space: pre-wrap;
+            font-family: 'Courier New', monospace;
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .success-result {
+            border-left-color: #27ae60;
+            background: #d5f4e6;
+        }
+        
+        .error-result {
+            border-left-color: #e74c3c;
+            background: #fadbd8;
+        }
+        
+        .token-info {
+            background: #fff3cd;
+            border-left: 4px solid #ffc107;
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 6px;
+        }
+        
+        .hidden {
+            display: none;
+        }
+        
+        .user-badge {
+            background: #e8f4fd;
+            padding: 10px 15px;
+            border-radius: 6px;
+            margin-bottom: 15px;
+            border-left: 4px solid #3498db;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>🔐 Identity Service Test UI</h1>
+            <p>Тестирование системы аутентификации и авторизации</p>
+        </div>
+        
+        <div class="tabs">
+            <button class="tab active" onclick="showTab('register')">Регистрация</button>
+            <button class="tab" onclick="showTab('login')">Вход</button>
+            <button class="tab" onclick="showTab('profile')">Профиль</button>
+            <button class="tab" onclick="showTab('admin')">Админка</button>
+        </div>
+        
+        <div class="content">
+            <!-- Токен информация -->
+            <div id="tokenInfo" class="token-info hidden">
+                <strong>Токен активен</strong>
+                <div id="tokenDetails"></div>
+            </div>
+            
+            <!-- Регистрация -->
+            <div id="registerTab" class="tab-content">
+                <h2>📝 Регистрация нового пользователя</h2>
+                <div class="form-group">
+                    <label for="regEmail">Email:</label>
+                    <input type="email" id="regEmail" placeholder="user@example.com" value="test@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="regPassword">Пароль:</label>
+                    <input type="password" id="regPassword" placeholder="Минимум 8 символов" value="TestPass123!">
+                </div>
+                <div class="form-group">
+                    <label for="regFirstName">Имя:</label>
+                    <input type="text" id="regFirstName" placeholder="Иван" value="Тест">
+                </div>
+                <div class="form-group">
+                    <label for="regLastName">Фамилия:</label>
+                    <input type="text" id="regLastName" placeholder="Петров" value="Пользователь">
+                </div>
+                <div class="form-group">
+                    <label for="regSpecialization">Специализация (для мастеров):</label>
+                    <input type="text" id="regSpecialization" placeholder="Парикмахер, визажист...">
+                </div>
+                <button onclick="register()" class="success">Зарегистрироваться</button>
+                <div id="registerResult" class="result"></div>
+            </div>
+            
+            <!-- Вход -->
+            <div id="loginTab" class="tab-content hidden">
+                <h2>🔑 Вход в систему</h2>
+                <div class="form-group">
+                    <label for="loginEmail">Email:</label>
+                    <input type="email" id="loginEmail" placeholder="user@example.com" value="client@example.com">
+                </div>
+                <div class="form-group">
+                    <label for="loginPassword">Пароль:</label>
+                    <input type="password" id="loginPassword" placeholder="Ваш пароль" value="ClientPass123!">
+                </div>
+                <button onclick="login()" class="success">Войти</button>
+                <button onclick="logout()" class="danger" style="margin-left: 10px;">Выйти</button>
+                <div id="loginResult" class="result"></div>
+            </div>
+            
+            <!-- Профиль -->
+            <div id="profileTab" class="tab-content hidden">
+                <h2>👤 Профиль пользователя</h2>
+                <button onclick="getProfile()">Получить профиль</button>
+                <button onclick="updateProfile()" style="margin-left: 10px;">Обновить профиль</button>
+                
+                <div id="profileForm" class="hidden">
+                    <div class="form-group">
+                        <label for="profileFirstName">Имя:</label>
+                        <input type="text" id="profileFirstName">
+                    </div>
+                    <div class="form-group">
+                        <label for="profileLastName">Фамилия:</label>
+                        <input type="text" id="profileLastName">
+                    </div>
+                    <div class="form-group">
+                        <label for="profileSpecialization">Специализация:</label>
+                        <input type="text" id="profileSpecialization">
+                    </div>
+                    <button onclick="saveProfile()" class="success">Сохранить изменения</button>
+                </div>
+                
+                <div id="profileResult" class="result"></div>
+            </div>
+            
+            <!-- Админка -->
+            <div id="adminTab" class="tab-content hidden">
+                <h2>⚙️ Административные функции</h2>
+                <div class="user-badge">
+                    <strong>Тестовый администратор:</strong><br>
+                    Email: admin@example.com<br>
+                    Пароль: Admin123!
+                </div>
+                <button onclick="getUsers()">Получить список пользователей</button>
+                <div id="adminResult" class="result"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const API_BASE = 'https://localhost:52145/api';
+        const TOKEN_URL = 'https://localhost:52145/connect/token';
+        
+        let currentToken = localStorage.getItem('auth_token');
+        let currentUser = null;
+        
+        // Показать информацию о токене если есть
+        updateTokenInfo();
+        
+        function showTab(tabName) {
+            // Скрыть все табы
+            document.querySelectorAll('.tab-content').forEach(tab => {
+                tab.classList.add('hidden');
+            });
+            
+            // Убрать активный класс со всех кнопок
+            document.querySelectorAll('.tab').forEach(tab => {
+                tab.classList.remove('active');
+            });
+            
+            // Показать выбранный таб
+            document.getElementById(tabName + 'Tab').classList.remove('hidden');
+            
+            // Сделать кнопку активной
+            event.target.classList.add('active');
+        }
+        
+        function updateTokenInfo() {
+            const tokenInfo = document.getElementById('tokenInfo');
+            const tokenDetails = document.getElementById('tokenDetails');
+            
+            if (currentToken) {
+                tokenInfo.classList.remove('hidden');
+                // Декодируем JWT для показа информации
+                try {
+                    const payload = JSON.parse(atob(currentToken.split('.')[1]));
+                    tokenDetails.innerHTML = `
+                        User ID: ${payload.sub}<br>
+                        Email: ${payload.email}<br>
+                        Роли: ${payload.role}<br>
+                        Истекает: ${new Date(payload.exp * 1000).toLocaleString()}
+                    `;
+                } catch (e) {
+                    tokenDetails.textContent = 'Токен присутствует';
+                }
+            } else {
+                tokenInfo.classList.add('hidden');
+            }
+        }
+        
+        async function makeRequest(url, options = {}) {
+            try {
+                const response = await fetch(url, {
+                    headers: {
+                        'Content-Type': 'application/json',
+                        ...options.headers
+                    },
+                    ...options
+                });
+                
+                const result = await response.json();
+                return { success: response.ok, data: result, status: response.status };
+            } catch (error) {
+                return { success: false, error: error.message };
+            }
+        }
+        
+        async function register() {
+            const resultDiv = document.getElementById('registerResult');
+            resultDiv.className = 'result';
+            
+            const userData = {
+                email: document.getElementById('regEmail').value,
+                password: document.getElementById('regPassword').value,
+                firstName: document.getElementById('regFirstName').value,
+                lastName: document.getElementById('regLastName').value,
+                specialization: document.getElementById('regSpecialization').value || null
+            };
+            
+            const result = await makeRequest(`${API_BASE}/account/register`, {
+                method: 'POST',
+                body: JSON.stringify(userData)
+            });
+            
+            if (result.success) {
+                resultDiv.className = 'result success-result';
+                resultDiv.textContent = `✅ Успешная регистрация!\nUser ID: ${result.data.userId}\nСообщение: ${result.data.message}`;
+            } else {
+                resultDiv.className = 'result error-result';
+                resultDiv.textContent = `❌ Ошибка регистрации:\n${JSON.stringify(result.data, null, 2)}`;
+            }
+        }
+        
+        async function login() {
+            const resultDiv = document.getElementById('loginResult');
+            resultDiv.className = 'result';
+            
+            const formData = new URLSearchParams();
+            formData.append('grant_type', 'password');
+            formData.append('client_id', 'web');
+            formData.append('client_secret', 'web-secret-12345-change-in-production');
+            formData.append('username', document.getElementById('loginEmail').value);
+            formData.append('password', document.getElementById('loginPassword').value);
+            formData.append('scope', 'api openid profile email roles');
+            
+            try {
+                const response = await fetch(TOKEN_URL, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/x-www-form-urlencoded'
+                    },
+                    body: formData
+                });
+                
+                const data = await response.json();
+                
+                if (response.ok) {
+                    currentToken = data.access_token;
+                    localStorage.setItem('auth_token', currentToken);
+                    
+                    resultDiv.className = 'result success-result';
+                    resultDiv.textContent = `✅ Успешный вход!\nТокен получен и сохранен.\nСрок действия: ${data.expires_in} секунд`;
+                    
+                    updateTokenInfo();
+                    showTab('profile');
+                } else {
+                    resultDiv.className = 'result error-result';
+                    resultDiv.textContent = `❌ Ошибка входа:\n${data.error}: ${data.error_description}`;
+                }
+            } catch (error) {
+                resultDiv.className = 'result error-result';
+                resultDiv.textContent = `❌ Ошибка сети: ${error.message}`;
+            }
+        }
+        
+        async function logout() {
+            if (confirm('Вы уверены, что хотите выйти?')) {
+                const result = await makeRequest(`${API_BASE}/account/logout`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${currentToken}`
+                    }
+                });
+                
+                currentToken = null;
+                localStorage.removeItem('auth_token');
+                currentUser = null;
+                
+                updateTokenInfo();
+                
+                const resultDiv = document.getElementById('loginResult');
+                resultDiv.className = 'result success-result';
+                resultDiv.textContent = '✅ Вы успешно вышли из системы';
+            }
+        }
+        
+        async function getProfile() {
+            if (!currentToken) {
+                alert('Сначала войдите в систему!');
+                showTab('login');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('profileResult');
+            resultDiv.className = 'result';
+            
+            const result = await makeRequest(`${API_BASE}/account/profile`, {
+                headers: {
+                    'Authorization': `Bearer ${currentToken}`
+                }
+            });
+            
+            if (result.success) {
+                currentUser = result.data;
+                resultDiv.className = 'result success-result';
+                resultDiv.textContent = JSON.stringify(result.data, null, 2);
+                
+                // Заполняем форму для редактирования
+                document.getElementById('profileFirstName').value = result.data.firstName;
+                document.getElementById('profileLastName').value = result.data.lastName;
+                document.getElementById('profileSpecialization').value = result.data.specialization || '';
+                document.getElementById('profileForm').classList.remove('hidden');
+            } else {
+                resultDiv.className = 'result error-result';
+                resultDiv.textContent = `❌ Ошибка:\n${JSON.stringify(result.data, null, 2)}`;
+            }
+        }
+        
+        async function saveProfile() {
+            const resultDiv = document.getElementById('profileResult');
+            resultDiv.className = 'result';
+            
+            const profileData = {
+                firstName: document.getElementById('profileFirstName').value,
+                lastName: document.getElementById('profileLastName').value,
+                specialization: document.getElementById('profileSpecialization').value || null
+            };
+            
+            const result = await makeRequest(`${API_BASE}/account/profile`, {
+                method: 'PUT',
+                headers: {
+                    'Authorization': `Bearer ${currentToken}`
+                },
+                body: JSON.stringify(profileData)
+            });
+            
+            if (result.success) {
+                resultDiv.className = 'result success-result';
+                resultDiv.textContent = `✅ Профиль успешно обновлен!\n${result.data.message}`;
+            } else {
+                resultDiv.className = 'result error-result';
+                resultDiv.textContent = `❌ Ошибка обновления:\n${JSON.stringify(result.data, null, 2)}`;
+            }
+        }
+        
+        function updateProfile() {
+            document.getElementById('profileForm').classList.remove('hidden');
+        }
+        
+        async function getUsers() {
+            if (!currentToken) {
+                alert('Сначала войдите в систему как администратор!');
+                showTab('login');
+                return;
+            }
+            
+            const resultDiv = document.getElementById('adminResult');
+            resultDiv.className = 'result';
+            
+            const result = await makeRequest(`${API_BASE}/admin/users`, {
+                headers: {
+                    'Authorization': `Bearer ${currentToken}`
+                }
+            });
+            
+            if (result.success) {
+                resultDiv.className = 'result success-result';
+                resultDiv.textContent = JSON.stringify(result.data, null, 2);
+            } else {
+                resultDiv.className = 'result error-result';
+                resultDiv.textContent = `❌ Ошибка:\n${JSON.stringify(result.data, null, 2)}\n\nУбедитесь, что вы вошли как администратор (admin@example.com)`};}

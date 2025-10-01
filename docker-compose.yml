@@ -1,0 +1,159 @@
+version: '3.8'
+
+services:
+  gateway:
+    build:
+      context: .
+      dockerfile: src/ApiGateway/Dockerfile
+    ports:
+      - "5000:80"
+    environment:
+      - ASPNETCORE_ENVIRONMENT=Development
+    depends_on:
+      - identity
+      - userprofile
+      - booking
+      - catalog
+    networks:
+      - beauty-network
+
+  identity:
+    build:
+      context: .
+      dockerfile: src/Services/Identity/Dockerfile
+    ports:
+      - "5001:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=identity;Username=postgres;Password=password
+      - ConnectionStrings__Redis=redis:6379
+      - Kafka__BootstrapServers=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - beauty-network
+
+  userprofile:
+    build:
+      context: .
+      dockerfile: src/Services/UserProfile/Dockerfile
+    ports:
+      - "5002:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=userprofile;Username=postgres;Password=password
+      - ConnectionStrings__Redis=redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - beauty-network
+
+  booking:
+    build:
+      context: .
+      dockerfile: src/Services/Booking/Dockerfile
+    ports:
+      - "5003:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=booking;Username=postgres;Password=password
+      - ConnectionStrings__Redis=redis:6379
+      - Kafka__BootstrapServers=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - beauty-network
+
+  catalog:
+    build:
+      context: .
+      dockerfile: src/Services/ServiceCatalog/Dockerfile
+    ports:
+      - "5004:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=catalog;Username=postgres;Password=password
+      - ConnectionStrings__Redis=redis:6379
+    depends_on:
+      - postgres
+      - redis
+    networks:
+      - beauty-network
+
+  notification:
+    build:
+      context: .
+      dockerfile: src/Services/Notification/Dockerfile
+    ports:
+      - "5005:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=notification;Username=postgres;Password=password
+      - ConnectionStrings__Redis=redis:6379
+      - Kafka__BootstrapServers=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - beauty-network
+
+  analytics:
+    build:
+      context: .
+      dockerfile: src/Services/Analytics/Dockerfile
+    ports:
+      - "5006:80"
+    environment:
+      - ConnectionStrings__DefaultConnection=Host=postgres;Database=analytics;Username=postgres;Password=password
+      - ConnectionStrings__Redis=redis:6379
+      - Kafka__BootstrapServers=kafka:9092
+    depends_on:
+      - postgres
+      - redis
+      - kafka
+    networks:
+      - beauty-network
+
+  postgres:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: beauty_microservices
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD: password
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    networks:
+      - beauty-network
+
+  redis:
+    image: redis:8
+    networks:
+      - beauty-network
+
+  zookeeper:
+    image: confluentinc/cp-zookeeper:7.7.5
+    environment:
+      ZOOKEEPER_CLIENT_PORT: 2181
+      ZOOKEEPER_TICK_TIME: 2000
+    networks:
+      - beauty-network
+
+  kafka:
+    image: confluentinc/cp-kafka:7.7.5
+    depends_on:
+      - zookeeper
+    environment:
+      KAFKA_BROKER_ID: 1
+      KAFKA_ZOOKEEPER_CONNECT: zookeeper:2181
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+    networks:
+      - beauty-network
+
+volumes:
+  postgres_data:
+
+networks:
+  beauty-network:
+    driver: bridge

@@ -1,25 +1,25 @@
-// Data/ApplicationDbContext.cs
-using Identity.Models.Entities;
+﻿using Identity.Models;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
-
 namespace Identity.Data
 {
     public class ApplicationDbContext : IdentityDbContext<ApplicationUser>
     {
-        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options) { }
+        public DbSet<RefreshToken> RefreshTokens { get; set; } = null!;
 
-        protected override void OnModelCreating(ModelBuilder modelBuilder)
+        public ApplicationDbContext(DbContextOptions<ApplicationDbContext> options) : base(options)
         {
-            base.OnModelCreating(modelBuilder);
-            
-            modelBuilder.Entity<ApplicationUser>(entity =>
-            {
-                entity.Property(u => u.FirstName).HasMaxLength(100);
-                entity.Property(u => u.LastName).HasMaxLength(100);
-                entity.Property(u => u.Specialization).HasMaxLength(200);
-                entity.Property(u => u.VerificationData).HasMaxLength(1000);
-            });
+        }
+
+        protected override void OnModelCreating(ModelBuilder builder)
+        {
+            base.OnModelCreating(builder);
+
+            builder.Entity<RefreshToken>()
+                .HasOne(rt => rt.User)
+                .WithMany(u => u.RefreshTokens)
+                .HasForeignKey(rt => rt.UserId)
+                .OnDelete(DeleteBehavior.Cascade);
         }
     }
 }

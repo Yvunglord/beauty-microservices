@@ -4,10 +4,12 @@ using Identity.Services;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
 
 namespace Identity.Controllers
 {
     [ApiController]
+    [EnableRateLimiting("LoginPolicy")]
     [Route("api/[controller]")]
     public class AccountController : ControllerBase
     {

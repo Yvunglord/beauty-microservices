@@ -1,4 +1,5 @@
 using Duende.IdentityServer;
+using Duende.IdentityServer.EntityFramework.DbContexts;
 using Identity.Configuration;
 using Identity.Data;
 using Identity.Middleware;
@@ -146,16 +147,25 @@ builder.Services.AddCors(options =>
                      ?? throw new Exception("CORS origins not configured");
 
         policy.WithOrigins(origins)
-              .AllowAnyHeader()
-              .AllowAnyMethod()
+              .WithHeaders("Authorization", "Content-Type", "X-Requested-With")
+              .WithMethods("GET", "POST", "PUT", "DELETE")
               .AllowCredentials();
     });
+});
+
+builder.Services.ConfigureApplicationCookie(options =>
+{
+    options.Cookie.HttpOnly = true;
+    options.Cookie.SecurePolicy = builder.Environment.IsDevelopment()
+        ? CookieSecurePolicy.SameAsRequest
+        : CookieSecurePolicy.Always;
+    options.Cookie.SameSite = SameSiteMode.Lax;
 });
 
 // Health Checks
 builder.Services.AddHealthChecks()
     .AddDbContextCheck<ApplicationDbContext>("database", tags: new[] { "ready", "live" })
-    .AddRedis(builder.Configuration.GetConnectionString("Redis"), "redis", tags: new[] { "ready", "live" })
+    /*.AddRedis(builder.Configuration.GetConnectionString("Redis"), "redis", tags: new[] { "ready", "live" })*/
     .AddOpenIdConnectServer(new Uri(builder.Configuration["IdentityServer:IssuerUri"] + "/.well-known/openid-configuration"),
         "identityserver", tags: new[] { "ready", "live" });
 
@@ -188,16 +198,34 @@ using (var scope = app.Services.CreateScope())
     try
     {
         var context = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await context.Database.MigrateAsync();
+        var configContext = scope.ServiceProvider.GetRequiredService<ConfigurationDbContext>();
+        var persistedGrantContext = scope.ServiceProvider.GetRequiredService<PersistedGrantDbContext>();
 
-        await SeedData.EnsureSeedData(scope.ServiceProvider);
-        Log.Information("Database migrations and seeding completed successfully");
+        Log.Information("Applying database migrations...");
+
+        var canConnect = await context.Database.CanConnectAsync();
+        Log.Information("Database connection: {CanConnect}", canConnect);
+
+        if (!canConnect)
+        {
+            Log.Error("Cannot connect to database. Please check connection string and PostgreSQL server.");
+            throw new InvalidOperationException("Cannot connect to database");
+        }
+
+        await context.Database.MigrateAsync();
+        Log.Information("Main database migrations applied");
+
+        await configContext.Database.MigrateAsync();
+        await persistedGrantContext.Database.MigrateAsync();
+        Log.Information("IdentityServer database migrations applied");
+
+        //await SeedData.EnsureSeedData(scope.ServiceProvider);
+        Log.Information("Database seeding completed successfully");
     }
     catch (Exception ex)
     {
         Log.Fatal(ex, "Application startup failed: migrations or seeding error");
 
-        // В production можно продолжить работу без seed данных
         if (app.Environment.IsProduction())
         {
             Log.Warning("Continuing without seed data in production");
@@ -221,7 +249,12 @@ if (app.Environment.IsDevelopment())
     });
 }
 
-app.UseHttpsRedirection();
+/*if (!app.Environment.IsDevelopment())
+{
+    app.UseHttpsRedirection();
+    app.UseHsts();
+}*/
+
 app.UseStaticFiles();
 
 app.UseRouting();

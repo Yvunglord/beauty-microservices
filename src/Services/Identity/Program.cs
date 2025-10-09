@@ -126,8 +126,7 @@ app.UseRateLimiter();
 app.MapPost("/api/auth/login", async (AuthRequest request) => { /* ... */ })
    .RequireRateLimiting("Login");
 
-app.MapPost("/api/auth/register", async (RegisterRequest request) => { /* ... */ })
-   .RequireRateLimiting("Register");
+
 
 app.UseCors("AllowAll");
 app.UseAuthentication();
